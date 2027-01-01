@@ -10,20 +10,20 @@ See [`DESIGN.md`](./DESIGN.md) for the full weapon specs, death-unlock tree, str
 ## Milestone 0: Project Setup & Design Foundation
 - [x] Define game premise, tech stack, weapon list, death-unlock tree, stratigraphy, and endgame ([`DESIGN.md`](./DESIGN.md))
 - [x] Create development progress checklist ([`PROGRESS.md`](./PROGRESS.md))
-- [ ] Scaffold Vite + TypeScript project (`package.json`, `tsconfig.json`, `index.html`, `src/` structure)
-- [ ] Set up crisp pixel-art Canvas renderer with camera follow, zoom, and fixed-timestep game loop (`60 Hz` sim)
+- [x] Scaffold Vite + TypeScript project (`package.json`, `tsconfig.json`, `index.html`, `src/` structure)
+- [x] Set up crisp pixel-art Canvas renderer with camera follow, zoom, and fixed-timestep game loop (`60 Hz` sim)
 
 ---
 
 ## Milestone 1: "Fun in 30 Seconds" Core Toy (Falling Sand + Digging + Shooting)
-- [ ] Implement chunked cellular automata engine (`64×64` chunks, dirty/sleep flags, typed arrays, alternating scan direction)
-- [ ] Add core materials: Air, Dirt, Sand, Clay, Limestone, Granite, Water, Crude Oil, Natural Gas, Fire, Smoke
-- [ ] Render pixel world with subtle per-pixel color variation and live fire/fluid visuals
-- [ ] Build tiny pixel-art Cosmonaut controller (walk, jump, climb/step-up, gravity, fluid drag, pixel collision)
-- [ ] Implement Starter Weapon: **PM-51 "Iskra" Pistol** (unlimited ammo, cursor aim, ray-marched bullets, muzzle flash, brass shell casings, screen shake)
-- [ ] Add material hardness vs. penetration & surface-normal **bullet ricochets** (with friendly fire after bounce!)
-- [ ] Add recoil physics (downward shooting slows falls) and flying debris particles on impact
-- [ ] Implement limited downward visibility: helmet flashlight cone + radial glow + emissive fire light + explored fog-of-war memory
+- [x] Implement chunked cellular automata engine (`64×64` chunks, dirty/sleep flags, typed arrays, alternating scan direction)
+- [x] Add core materials: Air, Dirt, Sand, Clay, Limestone, Granite, Water, Crude Oil, Natural Gas, Fire, Smoke
+- [x] Render pixel world with subtle per-pixel color variation and live fire/fluid visuals
+- [x] Build tiny pixel-art Cosmonaut controller (walk, jump, climb/step-up, gravity, fluid drag, pixel collision)
+- [x] Implement Starter Weapon: **PM-51 "Iskra" Pistol** (unlimited ammo, cursor aim, ray-marched bullets, muzzle flash, brass shell casings, screen shake)
+- [x] Add material hardness vs. penetration & surface-normal **bullet ricochets** (with friendly fire after bounce!)
+- [x] Add recoil physics (downward shooting slows falls) and flying debris particles on impact
+- [x] Implement limited downward visibility: helmet flashlight cone + radial glow + emissive fire light + explored fog-of-war memory
 
 ---
 

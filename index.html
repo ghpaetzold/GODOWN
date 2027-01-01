@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GODOWN — 1957 Soviet Subterranean Program</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23181916'/><polygon points='8,1 10,6 15,6 11,9 12.5,14.5 8,11.2 3.5,14.5 5,9 1,6 6,6' fill='%23d94336'/></svg>" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="hud">
+        <div class="hud-panel hud-top-left">
+          <div class="hud-stamp">USSR // SUBTERRANEAN PROGRAM 1957</div>
+          <div class="hud-row">
+            <span class="label">COSMONAUT</span>
+            <span id="hud-comrade" class="val val-red">COMRADE #01</span>
+          </div>
+          <div class="hud-row">
+            <span class="label">DEPTH</span>
+            <span id="hud-depth" class="val">0.0 m</span>
+          </div>
+          <div class="hud-row">
+            <span class="label">STRATUM</span>
+            <span id="hud-layer" class="val val-ochre">SURFACE OUTPOST</span>
+          </div>
+          <div class="bar-group">
+            <div class="bar-label"><span>SUIT INTEGRITY</span><span id="hud-hp-text">100%</span></div>
+            <div class="bar-track"><div id="hud-hp-fill" class="bar-fill hp"></div></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar-label"><span>OXYGEN</span><span id="hud-o2-text">100%</span></div>
+            <div class="bar-track"><div id="hud-o2-fill" class="bar-fill o2"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-panel hud-top-right">
+          <div class="hud-row">
+            <span class="label">WEAPON</span>
+            <span id="hud-weapon" class="val val-ochre">PM-51 "ISKRA"</span>
+          </div>
+          <div class="hud-row">
+            <span class="label">AMMO</span>
+            <span class="val">∞ STATE ISSUE</span>
+          </div>
+          <div class="hud-row">
+            <span class="label">CURSOR</span>
+            <span id="hud-mat" class="val">AIR</span>
+          </div>
+          <div class="hud-row">
+            <span class="label">SIM / FPS</span>
+            <span id="hud-fps" class="val">60</span>
+          </div>
+        </div>
+
+        <div class="hud-bottom-bar">
+          <span><b>A / D</b> Move</span>
+          <span><b>W / SPACE</b> Jump</span>
+          <span><b>LMB</b> Shoot (Unlimited Ammo)</span>
+          <span><b>F</b> Headlamp</span>
+          <span><b>R</b> Redeploy Next Cosmonaut</span>
+          <span><b>M</b> Sound</span>
+        </div>
+
+        <div id="status-banner" class="hidden"></div>
+
+        <div id="death-overlay" class="hidden">
+          <div class="dossier">
+            <div class="dossier-header">MINISTRY OF SUBTERRANEAN SAFETY — INCIDENT FORM #57</div>
+            <h2 id="death-title">COMRADE #01 TERMINATED</h2>
+            <p id="death-cause" class="dossier-cause"></p>
+            <p id="death-quip" class="dossier-quip"></p>
+            <div id="death-schematic" class="dossier-schematic"></div>
+            <button id="btn-redeploy" type="button">DEPLOY NEXT COSMONAUT [R / SPACE]</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
