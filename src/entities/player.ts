@@ -162,12 +162,12 @@ export class Player {
       this.peakFallSpeed = this.vy;
     }
 
-    // Move horizontally with smooth step-up and loose sand kicking
-    this.moveHorizontal(this.vx * dt, world);
+    // Move horizontally with smooth step-up, loose sand kicking, and tiny rock snag crunching
+    this.moveHorizontal(this.vx * dt, world, particles);
 
     // Move vertically & evaluate fall damage on landing
     const wasGrounded = this.grounded;
-    this.moveVertical(this.vy * dt, world);
+    this.moveVertical(this.vy * dt, world, particles);
 
     if (!wasGrounded && this.grounded) {
       if (this.peakFallSpeed > 195 && !this.inWater && !this.inOil) {
@@ -234,7 +234,6 @@ export class Player {
         let placed = false;
         const sideOrder = pushDir >= 0 ? [1, -1] : [-1, 1];
         for (let r = 1; r <= 7 && !placed; r++) {
-          // Try kicking out to the sides & slightly upward first
           for (const s of sideOrder) {
             const tx = s > 0 ? x1 + r : x0 - r;
             const ty = py - Math.min(2, r);
@@ -245,7 +244,6 @@ export class Player {
             }
           }
           if (placed) break;
-          // Fallback: pop grain above head
           const upY = y0 - r;
           if (world.inBounds(px, upY) && world.get(px, upY) === Material.Air) {
             world.set(px, upY, m);
@@ -352,7 +350,66 @@ export class Player {
     return false;
   }
 
-  private moveHorizontal(dx: number, world: PixelWorld): void {
+  /**
+   * Automatically crushes tiny floating rock crumbs / 1-2px snags (excluding Bedrock/Concrete)
+   * so movement through rough shot-out shafts stays smooth and snappy.
+   */
+  private tryCrunchTinySnag(
+    nx: number,
+    ny: number,
+    world: PixelWorld,
+    particles: ParticleSystem,
+    maxPixels: number,
+    requireFloating: boolean
+  ): boolean {
+    const x0 = Math.floor(nx);
+    const x1 = Math.floor(nx + this.width - 0.01);
+    const y0 = Math.floor(ny);
+    const y1 = Math.floor(ny + this.height - 0.01);
+
+    const hits: { x: number; y: number; color: number }[] = [];
+
+    for (let py = y0; py <= y1; py++) {
+      for (let px = x0; px <= x1; px++) {
+        const m = world.get(px, py);
+        if (!isSolidMaterial(m)) continue;
+        if (m === Material.Bedrock || m === Material.Concrete) return false;
+
+        // Only crunch genuine floating rock specks or thin protruding nubs (never solid flat walls!)
+        let solidNeighbors = 0;
+        for (let ndy = -1; ndy <= 1; ndy++) {
+          for (let ndx = -1; ndx <= 1; ndx++) {
+            if (ndx === 0 && ndy === 0) continue;
+            if (world.isSolid(px + ndx, py + ndy)) solidNeighbors++;
+          }
+        }
+        if (solidNeighbors > 4) return false;
+
+        // When falling onto something, also ensure it's genuinely floating (no thick ground below it)
+        if (requireFloating) {
+          const supportedBelow =
+            world.isSolid(px, py + 1) && world.isSolid(px, py + 2);
+          if (supportedBelow) return false;
+        }
+
+        hits.push({ x: px, y: py, color: world.colorBuf[py * world.width + px] });
+        if (hits.length > maxPixels) return false;
+      }
+    }
+
+    if (hits.length === 0) return true;
+
+    const colors: number[] = [];
+    for (const h of hits) {
+      colors.push(h.color);
+      world.set(h.x, h.y, Material.Air, 0);
+    }
+    const last = hits[hits.length - 1];
+    particles.spawnDebrisBurst(last.x, last.y, colors, Math.min(4, hits.length), 0, -1);
+    return true;
+  }
+
+  private moveHorizontal(dx: number, world: PixelWorld, particles: ParticleSystem): void {
     const steps = Math.ceil(Math.abs(dx));
     if (steps === 0) return;
     const stepX = dx / steps;
@@ -382,13 +439,19 @@ export class Player {
           continue;
         }
 
+        // Crunch tiny floating rock crumbs / thin jagged pixel snags so walking never catches!
+        if (this.tryCrunchTinySnag(nextX, this.y, world, particles, 6, false)) {
+          this.x = nextX;
+          continue;
+        }
+
         this.vx = 0;
         break;
       }
     }
   }
 
-  private moveVertical(dy: number, world: PixelWorld): void {
+  private moveVertical(dy: number, world: PixelWorld, particles: ParticleSystem): void {
     const steps = Math.ceil(Math.abs(dy));
     if (steps === 0) {
       this.grounded = this.overlapsSolid(this.x, this.y + 1, world);
@@ -404,6 +467,12 @@ export class Player {
       } else if (stepY < 0 && !this.overlapsHardSolid(this.x, nextY, world)) {
         // Jumping upward pushes right through loose falling sand/snow overhead!
         this.displacePowdersInBox(this.x, nextY, world, this.facing);
+        this.y = nextY;
+      } else if (stepY < 0 && this.tryCrunchTinySnag(this.x, nextY, world, particles, 6, false)) {
+        // Jumping upward crushes tiny stray ceiling crumbs
+        this.y = nextY;
+      } else if (stepY > 0 && this.tryCrunchTinySnag(this.x, nextY, world, particles, 4, true)) {
+        // Falling crushes tiny midair floating specks without falling through real ledges
         this.y = nextY;
       } else {
         if (stepY > 0) {

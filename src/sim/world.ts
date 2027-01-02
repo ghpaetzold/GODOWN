@@ -242,6 +242,9 @@ export class PixelWorld {
         }
       }
     }
+    if (carved > 0) {
+      this.cleanupTinySpecks(cx, cy, radius + 6, sampleColors);
+    }
     return { carved, sampleColors };
   }
 
@@ -284,7 +287,119 @@ export class PixelWorld {
         }
       }
     }
+    this.cleanupTinySpecks(cx, cy, radius + 7, sampleColors);
     return { sampleColors };
+  }
+
+  /**
+   * Crumbles thin 1px protrusions and small disconnected floating rock/dirt islands (<= 16 px)
+   * around a newly carved crater so shafts stay clean and never snag the cosmonaut.
+   */
+  private cleanupTinySpecks(
+    cx: number,
+    cy: number,
+    radius: number,
+    sampleColors: number[]
+  ): void {
+    const x0 = Math.max(2, Math.floor(cx - radius));
+    const y0 = Math.max(2, Math.floor(cy - radius));
+    const x1 = Math.min(this.width - 3, Math.ceil(cx + radius));
+    const y1 = Math.min(this.height - 3, Math.ceil(cy + radius));
+
+    // Pass 1: Prune razor-thin 1-pixel spikes & isolated crumbs (<= 2 solid 8-neighbors)
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const m = this.get(x, y);
+          if (m === Material.Bedrock || m === Material.Concrete || !isSolidMaterial(m)) continue;
+          let solidNeighbors = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              if (this.isSolid(x + dx, y + dy)) solidNeighbors++;
+            }
+          }
+          if (solidNeighbors <= 2) {
+            if (sampleColors.length < 14) sampleColors.push(this.colorBuf[y * this.width + x]);
+            this.set(x, y, Material.Air, 0);
+          }
+        }
+      }
+    }
+
+    // Pass 2: Local BFS to crumble small completely floating clumps (<= 16 solid pixels)
+    const bw = x1 - x0 + 1;
+    const bh = y1 - y0 + 1;
+    const visited = new Uint8Array(bw * bh);
+    const maxIsland = 16;
+    const queueX = new Int32Array(maxIsland + 2);
+    const queueY = new Int32Array(maxIsland + 2);
+
+    for (let sy = y0; sy <= y1; sy++) {
+      for (let sx = x0; sx <= x1; sx++) {
+        const li = (sy - y0) * bw + (sx - x0);
+        if (visited[li]) continue;
+        const sm = this.get(sx, sy);
+        if (sm === Material.Bedrock || sm === Material.Concrete || !isSolidMaterial(sm)) continue;
+
+        let head = 0;
+        let tail = 0;
+        let anchored = false;
+        queueX[tail] = sx;
+        queueY[tail] = sy;
+        tail++;
+        visited[li] = 1;
+
+        while (head < tail) {
+          const px = queueX[head];
+          const py = queueY[head];
+          head++;
+
+          // Touching the local search boundary means connected to larger terrain
+          if (px <= x0 || px >= x1 || py <= y0 || py >= y1) {
+            anchored = true;
+            break;
+          }
+
+          const dirs = [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ];
+          for (let d = 0; d < 4; d++) {
+            const nx = px + dirs[d][0];
+            const ny = py + dirs[d][1];
+            const nm = this.get(nx, ny);
+            if (!isSolidMaterial(nm)) continue;
+            if (nm === Material.Bedrock || nm === Material.Concrete) {
+              anchored = true;
+              break;
+            }
+            const nli = (ny - y0) * bw + (nx - x0);
+            if (visited[nli]) continue;
+            if (tail >= maxIsland) {
+              anchored = true;
+              break;
+            }
+            visited[nli] = 1;
+            queueX[tail] = nx;
+            queueY[tail] = ny;
+            tail++;
+          }
+          if (anchored) break;
+        }
+
+        if (!anchored && tail <= maxIsland) {
+          for (let k = 0; k < tail; k++) {
+            const rx = queueX[k];
+            const ry = queueY[k];
+            if (sampleColors.length < 16) sampleColors.push(this.colorBuf[ry * this.width + rx]);
+            this.set(rx, ry, Material.Air, 0);
+          }
+        }
+      }
+    }
   }
 
   /**

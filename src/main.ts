@@ -36,8 +36,9 @@ const btnRedeploy = document.getElementById('btn-redeploy') as HTMLButtonElement
 const world = new PixelWorld(WORLD_W, WORLD_H, SURFACE_Y);
 generateWorld(world, 1957);
 
-const spawnX = (WORLD_W / 2) - 4;
-const spawnY = SURFACE_Y - 16;
+// Spawn right at the Soviet Rocket Capsule on the concrete launch pad (never over the dig pit!)
+const spawnX = (WORLD_W / 2) - 31;
+const spawnY = SURFACE_Y - 14;
 
 let comradeCount = 1;
 let player = new Player(spawnX, spawnY, comradeCount);
@@ -62,8 +63,8 @@ const input: InputState = {
   fireJustPressed: false,
   mouseScreenX: window.innerWidth * 0.5,
   mouseScreenY: window.innerHeight * 0.65,
-  mouseWorldX: spawnX,
-  mouseWorldY: spawnY + 40,
+  mouseWorldX: spawnX + 30,
+  mouseWorldY: spawnY + 10,
 };
 
 const DEATH_CAM_DELAY = 2.2;
@@ -91,7 +92,9 @@ function redeployCosmonaut(): void {
   slowMoTimer = 0;
   activeDeathCorpse = null;
   deathOverlay.classList.add('hidden');
-  showBanner(`COMRADE #${String(comradeCount).padStart(2, '0')} DEPLOYED — DIG FOR THE MOTHERLAND!`);
+  // Small rocket capsule deployment steam/spark puff at launch pad
+  particles.spawnSparks(spawnX + 4, SURFACE_Y - 2, 0, -1, 10, false);
+  showBanner(`COMRADE #${String(comradeCount).padStart(2, '0')} DEPLOYED AT ROCKET PAD!`);
 }
 
 function onPlayerDied(cause: CauseOfDeath): void {
