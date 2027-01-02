@@ -42,7 +42,7 @@ export interface MaterialDef {
   explosive: boolean;
   /** Emissive light radius in world pixels (0 = none) */
   emissive: number;
-  /** Base RGB palette (3 shades for crisp pixel noise) */
+  /** Base RGB palette (3 cartoon-distinct shades for crisp pixel texture) */
   palette: [number, number, number][];
 }
 
@@ -74,9 +74,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [112, 76, 48],
-      [98, 65, 41],
-      [124, 86, 55],
+      [168, 102, 52],
+      [146, 84, 40],
+      [188, 118, 64],
     ],
   },
   [Material.Sand]: {
@@ -90,9 +90,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [194, 165, 112],
-      [179, 150, 99],
-      [208, 179, 124],
+      [246, 208, 86],
+      [230, 188, 62],
+      [255, 228, 122],
     ],
   },
   [Material.Clay]: {
@@ -106,9 +106,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [148, 82, 62],
-      [133, 71, 53],
-      [161, 93, 72],
+      [222, 92, 54],
+      [198, 74, 40],
+      [242, 116, 74],
     ],
   },
   [Material.Coal]: {
@@ -122,9 +122,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [38, 38, 42],
-      [28, 28, 32],
-      [52, 50, 56],
+      [42, 46, 60],
+      [30, 34, 46],
+      [96, 110, 138],
     ],
   },
   [Material.IronOre]: {
@@ -138,9 +138,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [140, 108, 92],
-      [115, 92, 84],
-      [176, 134, 105],
+      [218, 142, 82],
+      [142, 152, 170],
+      [246, 188, 126],
     ],
   },
   [Material.Limestone]: {
@@ -154,9 +154,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [126, 123, 114],
-      [112, 109, 101],
-      [140, 136, 126],
+      [212, 206, 174],
+      [192, 186, 154],
+      [228, 222, 194],
     ],
   },
   [Material.Granite]: {
@@ -170,9 +170,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [82, 84, 92],
-      [69, 71, 79],
-      [98, 98, 106],
+      [86, 108, 136],
+      [68, 88, 114],
+      [122, 148, 178],
     ],
   },
   [Material.Concrete]: {
@@ -186,9 +186,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [136, 138, 132],
-      [122, 124, 118],
-      [148, 150, 144],
+      [164, 174, 160],
+      [144, 154, 140],
+      [186, 196, 182],
     ],
   },
   [Material.Snow]: {
@@ -202,9 +202,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [226, 234, 240],
-      [208, 219, 228],
-      [240, 246, 250],
+      [238, 248, 255],
+      [206, 232, 252],
+      [255, 255, 255],
     ],
   },
   [Material.Water]: {
@@ -218,9 +218,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [48, 124, 178],
-      [39, 110, 164],
-      [64, 142, 194],
+      [44, 176, 255],
+      [24, 148, 236],
+      [108, 208, 255],
     ],
   },
   [Material.Oil]: {
@@ -233,10 +233,11 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     flammability: 0.45,
     explosive: false,
     emissive: 0,
+    // Cartoon glossy dark violet-indigo with unmistakable iridescent oil-slick sheen!
     palette: [
-      [26, 22, 28],
-      [18, 16, 22],
-      [44, 34, 38],
+      [58, 26, 86],
+      [40, 16, 62],
+      [124, 52, 168],
     ],
   },
   [Material.NaturalGas]: {
@@ -248,11 +249,11 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     durability: 0,
     flammability: 0.9,
     explosive: true,
-    emissive: 0,
+    emissive: 8,
     palette: [
-      [118, 152, 86],
-      [96, 132, 72],
-      [138, 168, 98],
+      [126, 232, 48],
+      [168, 255, 82],
+      [88, 198, 28],
     ],
   },
   [Material.Fire]: {
@@ -264,11 +265,11 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     durability: 0,
     flammability: 0,
     explosive: false,
-    emissive: 22,
+    emissive: 26,
     palette: [
-      [255, 196, 56],
-      [255, 118, 28],
-      [232, 54, 18],
+      [255, 244, 118],
+      [255, 146, 24],
+      [255, 56, 24],
     ],
   },
   [Material.Smoke]: {
@@ -282,9 +283,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [58, 56, 54],
-      [44, 42, 42],
-      [74, 70, 66],
+      [96, 98, 108],
+      [74, 76, 86],
+      [118, 120, 130],
     ],
   },
   [Material.Steam]: {
@@ -298,9 +299,9 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     explosive: false,
     emissive: 0,
     palette: [
-      [208, 218, 224],
-      [184, 196, 206],
-      [228, 235, 240],
+      [226, 238, 248],
+      [202, 218, 232],
+      [246, 250, 255],
     ],
   },
   [Material.Bedrock]: {
@@ -312,11 +313,11 @@ export const MATERIALS: Record<Material, MaterialDef> = {
     durability: 255,
     flammability: 0,
     explosive: false,
-    emissive: 6,
+    emissive: 10,
     palette: [
-      [58, 24, 24],
-      [42, 16, 18],
-      [96, 36, 26],
+      [76, 20, 28],
+      [52, 12, 18],
+      [226, 62, 40],
     ],
   },
 };
@@ -324,6 +325,10 @@ export const MATERIALS: Record<Material, MaterialDef> = {
 export function isSolidMaterial(m: Material): boolean {
   const cat = MATERIALS[m].category;
   return cat === MaterialCategory.Solid || cat === MaterialCategory.Powder;
+}
+
+export function isPowderMaterial(m: Material): boolean {
+  return MATERIALS[m].category === MaterialCategory.Powder;
 }
 
 export function isLiquidMaterial(m: Material): boolean {
@@ -336,36 +341,57 @@ export function computeMaterialColor(m: Material, variant: number, life = 0): nu
   const pal = def.palette;
 
   if (m === Material.Fire) {
-    // Hotter (higher life) = bright yellow-white, cooler = orange-red
-    if (life > 28) return packABGR(255, 238, 128, 255);
-    if (life > 16) return packABGR(255, 168, 42, 255);
-    return packABGR(226, 68, 22, 235);
+    if (life > 28) return packABGR(255, 248, 148, 255);
+    if (life > 16) return packABGR(255, 162, 34, 255);
+    return packABGR(242, 62, 24, 242);
   }
   if (m === Material.NaturalGas) {
     const c = pal[variant % pal.length];
-    return packABGR(c[0], c[1], c[2], 125);
+    return packABGR(c[0], c[1], c[2], 185);
   }
   if (m === Material.Smoke) {
     const c = pal[variant % pal.length];
-    const alpha = Math.min(200, Math.max(40, life * 4));
+    const alpha = Math.min(205, Math.max(45, life * 4));
     return packABGR(c[0], c[1], c[2], alpha);
   }
   if (m === Material.Steam) {
     const c = pal[variant % pal.length];
-    const alpha = Math.min(180, Math.max(35, life * 4));
+    const alpha = Math.min(195, Math.max(40, life * 4));
     return packABGR(c[0], c[1], c[2], alpha);
   }
   if (m === Material.Water) {
+    // Sparkling cartoon cyan-blue water
+    if (variant > 232) return packABGR(178, 236, 255, 235);
     const c = pal[variant % pal.length];
-    return packABGR(c[0], c[1], c[2], 215);
+    return packABGR(c[0], c[1], c[2], 226);
   }
   if (m === Material.Oil) {
+    // Glossy cartoon oil with unmistakable rainbow/violet-cyan sheen highlights
+    if (variant > 238) return packABGR(72, 224, 245, 255); // cyan sheen glint
+    if (variant > 212) return packABGR(188, 86, 242, 255); // magenta-violet slick glint
     const c = pal[variant % pal.length];
-    return packABGR(c[0], c[1], c[2], 242);
+    return packABGR(c[0], c[1], c[2], 252);
+  }
+  if (m === Material.Coal) {
+    // Dark coal with bright crisp crystalline glints so it stands out from shadows
+    if (variant > 218) return packABGR(120, 138, 168, 255);
+    const c = pal[variant % 2];
+    return packABGR(c[0], c[1], c[2], 255);
+  }
+  if (m === Material.IronOre) {
+    // Distinct warm metallic ore chunks embedded in cool stone
+    if (variant > 180) return packABGR(250, 198, 132, 255);
+    const c = pal[variant % pal.length];
+    return packABGR(c[0], c[1], c[2], 255);
+  }
+  if (m === Material.Bedrock) {
+    // Glowing hellish magma veins through dark crust
+    if (variant > 225) return packABGR(255, 92, 46, 255);
+    const c = pal[variant % 2];
+    return packABGR(c[0], c[1], c[2], 255);
   }
 
   const base = pal[variant % pal.length];
-  // Slight subtle brightness jitter from upper bits of variant
   const delta = ((variant >> 3) & 7) - 3;
   const r = Math.max(0, Math.min(255, base[0] + delta * 2));
   const g = Math.max(0, Math.min(255, base[1] + delta * 2));

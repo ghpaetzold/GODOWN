@@ -1,4 +1,4 @@
-import { Material } from '../sim/materials';
+import { Material, isPowderMaterial, isSolidMaterial } from '../sim/materials';
 import { PixelWorld } from '../sim/world';
 import { CauseOfDeath, InputState } from '../types';
 import { ParticleSystem } from './particles';
@@ -72,9 +72,7 @@ export class Player {
   applyRecoil(ax: number, ay: number, strength: number): void {
     this.vx -= ax * strength;
     this.vy -= ay * strength;
-    // Cap upward recoil kick slightly for pistol
     if (this.vy < -170) this.vy = -170;
-    // Shooting downward helps break a fall!
     if (ay > 0.45 && this.vy < this.peakFallSpeed) {
       this.peakFallSpeed = Math.max(0, this.vy);
     }
@@ -84,7 +82,7 @@ export class Player {
     if (!this.alive || amount <= 0) return;
     this.hp = Math.max(0, this.hp - amount);
     this.hurtFlash = 0.22;
-    particles.spawnSuitDamage(this.centerX, this.centerY, Math.min(12, Math.ceil(amount / 4)));
+    particles.spawnSuitDamage(this.centerX, this.centerY, Math.min(14, Math.ceil(amount / 4)));
 
     if (this.hp <= 0) {
       this.alive = false;
@@ -107,6 +105,9 @@ export class Player {
     if (this.hurtFlash > 0) this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     if (this.muzzleFlash > 0) this.muzzleFlash = Math.max(0, this.muzzleFlash - dt);
 
+    // Ensure falling sand/snow never buries or pins the cosmonaut in place
+    this.resolveEmbeddedPowders(world);
+
     // Aim toward mouse cursor
     this.aimAngle = Math.atan2(
       input.mouseWorldY - this.gunOriginY,
@@ -119,8 +120,8 @@ export class Player {
     if (!this.alive) return;
 
     // Horizontal movement (viscous drag in oil/water)
-    const moveSpeed = this.inOil ? 34 : this.inWater ? 52 : 78;
-    const accel = this.grounded ? 720 : 380;
+    const moveSpeed = this.inOil ? 36 : this.inWater ? 54 : 80;
+    const accel = this.grounded ? 740 : 400;
     let targetVx = 0;
     if (input.left) targetVx -= moveSpeed;
     if (input.right) targetVx += moveSpeed;
@@ -141,7 +142,7 @@ export class Player {
       const fluidGravity = this.inOil ? 75 : 105;
       this.vy += fluidGravity * dt;
       if (input.jump) {
-        this.vy = Math.max(this.vy - (this.inOil ? 240 : 310) * dt, this.inOil ? -48 : -78);
+        this.vy = Math.max(this.vy - (this.inOil ? 245 : 315) * dt, this.inOil ? -52 : -82);
       }
       const maxSink = this.inOil ? 36 : 62;
       if (this.vy > maxSink) this.vy = maxSink;
@@ -149,8 +150,9 @@ export class Player {
     } else {
       this.vy += 320 * dt;
       if (this.vy > 280) this.vy = 280;
-      if (input.jumpPressed && this.grounded) {
-        this.vy = -126;
+      const canJump = this.grounded || this.hasFootingNearFeet(world);
+      if (input.jumpPressed && canJump) {
+        this.vy = -128;
         this.grounded = false;
       }
     }
@@ -160,7 +162,7 @@ export class Player {
       this.peakFallSpeed = this.vy;
     }
 
-    // Move horizontally with 3-pixel automatic step-up so 1px pixel jaggedness never snags
+    // Move horizontally with smooth step-up and loose sand kicking
     this.moveHorizontal(this.vx * dt, world);
 
     // Move vertically & evaluate fall damage on landing
@@ -168,13 +170,102 @@ export class Player {
     this.moveVertical(this.vy * dt, world);
 
     if (!wasGrounded && this.grounded) {
-      // Fall damage threshold tuned so shallow drops are safe, deep shafts hurt/kill hilariously!
       if (this.peakFallSpeed > 195 && !this.inWater && !this.inOil) {
         const dmg = Math.round((this.peakFallSpeed - 185) * 1.15);
         this.damage(dmg, 'FALL_DAMAGE', particles, sfx);
       }
       this.peakFallSpeed = 0;
     }
+  }
+
+  /**
+   * Prevents falling sand/snow from ever pinning the cosmonaut:
+   * 1) If sand piles up under feet, gently rides on top of the pile.
+   * 2) Any loose powder pixels overlapping the cosmonaut's body are displaced outward into nearby air.
+   */
+  private resolveEmbeddedPowders(world: PixelWorld): void {
+    const x0 = Math.floor(this.x);
+    const x1 = Math.floor(this.x + this.width - 0.01);
+    const y0 = Math.floor(this.y);
+    const y1 = Math.floor(this.y + this.height - 0.01);
+
+    let hasPowderOverlap = false;
+    let hasHardSolidOverlap = false;
+
+    for (let py = y0; py <= y1; py++) {
+      for (let px = x0; px <= x1; px++) {
+        const m = world.get(px, py);
+        if (isPowderMaterial(m)) hasPowderOverlap = true;
+        else if (isSolidMaterial(m)) hasHardSolidOverlap = true;
+      }
+    }
+
+    if (!hasPowderOverlap) return;
+
+    // First try stepping up onto rising sand so the cosmonaut naturally stands on top of piles
+    if (!hasHardSolidOverlap) {
+      for (let up = 1; up <= 5; up++) {
+        if (!this.overlapsSolid(this.x, this.y - up, world)) {
+          this.y -= up;
+          this.grounded = true;
+          return;
+        }
+      }
+    }
+
+    // Otherwise displace any overlapping loose powder grains safely outside the cosmonaut's hitbox
+    this.displacePowdersInBox(this.x, this.y, world, this.vx >= 0 ? 1 : -1);
+  }
+
+  private displacePowdersInBox(nx: number, ny: number, world: PixelWorld, pushDir: number): void {
+    const x0 = Math.floor(nx);
+    const x1 = Math.floor(nx + this.width - 0.01);
+    const y0 = Math.floor(ny);
+    const y1 = Math.floor(ny + this.height - 0.01);
+
+    for (let py = y0; py <= y1; py++) {
+      for (let px = x0; px <= x1; px++) {
+        const m = world.get(px, py);
+        if (!isPowderMaterial(m)) continue;
+
+        world.set(px, py, Material.Air, 0);
+
+        // Relocate the grain into a nearby empty cell above or beside the cosmonaut
+        let placed = false;
+        const sideOrder = pushDir >= 0 ? [1, -1] : [-1, 1];
+        for (let r = 1; r <= 7 && !placed; r++) {
+          // Try kicking out to the sides & slightly upward first
+          for (const s of sideOrder) {
+            const tx = s > 0 ? x1 + r : x0 - r;
+            const ty = py - Math.min(2, r);
+            if (world.inBounds(tx, ty) && world.get(tx, ty) === Material.Air) {
+              world.set(tx, ty, m);
+              placed = true;
+              break;
+            }
+          }
+          if (placed) break;
+          // Fallback: pop grain above head
+          const upY = y0 - r;
+          if (world.inBounds(px, upY) && world.get(px, upY) === Material.Air) {
+            world.set(px, upY, m);
+            placed = true;
+          }
+        }
+      }
+    }
+  }
+
+  private hasFootingNearFeet(world: PixelWorld): boolean {
+    const x0 = Math.floor(this.x);
+    const x1 = Math.floor(this.x + this.width - 0.01);
+    const yFoot = Math.floor(this.y + this.height);
+    for (let py = yFoot - 1; py <= yFoot + 2; py++) {
+      for (let px = x0; px <= x1; px++) {
+        if (world.isSolid(px, py)) return true;
+      }
+    }
+    return false;
   }
 
   private sampleEnvironment(
@@ -209,7 +300,6 @@ export class Player {
     this.headSubmerged = headMat === Material.Oil || headMat === Material.Water;
 
     if (this.headSubmerged) {
-      // Oil suffocates slightly faster than water
       const drainRate = headMat === Material.Oil ? 22 : 14;
       this.oxygen = Math.max(0, this.oxygen - drainRate * dt);
       if (this.oxygen <= 0) {
@@ -247,19 +337,35 @@ export class Player {
     return false;
   }
 
+  private overlapsHardSolid(nx: number, ny: number, world: PixelWorld): boolean {
+    const x0 = Math.floor(nx);
+    const x1 = Math.floor(nx + this.width - 0.01);
+    const y0 = Math.floor(ny);
+    const y1 = Math.floor(ny + this.height - 0.01);
+
+    for (let py = y0; py <= y1; py++) {
+      for (let px = x0; px <= x1; px++) {
+        const m = world.get(px, py);
+        if (isSolidMaterial(m) && !isPowderMaterial(m)) return true;
+      }
+    }
+    return false;
+  }
+
   private moveHorizontal(dx: number, world: PixelWorld): void {
     const steps = Math.ceil(Math.abs(dx));
     if (steps === 0) return;
     const stepX = dx / steps;
+    const pushDir = stepX >= 0 ? 1 : -1;
 
     for (let s = 0; s < steps; s++) {
       const nextX = this.x + stepX;
       if (!this.overlapsSolid(nextX, this.y, world)) {
         this.x = nextX;
       } else {
-        // Attempt smooth 1..3 px pixel-terrain step-up
+        // Attempt smooth 1..4 px pixel-terrain step-up
         let stepped = false;
-        for (let up = 1; up <= 3; up++) {
+        for (let up = 1; up <= 4; up++) {
           if (!this.overlapsSolid(nextX, this.y - up, world)) {
             this.x = nextX;
             this.y -= up;
@@ -267,10 +373,17 @@ export class Player {
             break;
           }
         }
-        if (!stepped) {
-          this.vx = 0;
-          break;
+        if (stepped) continue;
+
+        // If blocked ONLY by loose powder (sand/snow), kick the grains aside and push right through!
+        if (!this.overlapsHardSolid(nextX, this.y, world)) {
+          this.displacePowdersInBox(nextX, this.y, world, pushDir);
+          this.x = nextX;
+          continue;
         }
+
+        this.vx = 0;
+        break;
       }
     }
   }
@@ -288,6 +401,10 @@ export class Player {
       const nextY = this.y + stepY;
       if (!this.overlapsSolid(this.x, nextY, world)) {
         this.y = nextY;
+      } else if (stepY < 0 && !this.overlapsHardSolid(this.x, nextY, world)) {
+        // Jumping upward pushes right through loose falling sand/snow overhead!
+        this.displacePowdersInBox(this.x, nextY, world, this.facing);
+        this.y = nextY;
       } else {
         if (stepY > 0) {
           this.grounded = true;
@@ -303,26 +420,32 @@ export function updateCorpses(corpses: Corpse[], dt: number, world: PixelWorld):
   for (const c of corpses) {
     const m = world.get(c.x | 0, (c.y + 3) | 0);
     if (m === Material.Oil || m === Material.Water) {
-      // Corpses bob slightly in oil/water!
-      c.vy += -12 * dt;
+      // Corpses float/bob in oil & water!
+      c.vy += -18 * dt;
       c.vy *= 0.9;
     } else {
-      c.vy = Math.min(200, c.vy + 260 * dt);
+      c.vy = Math.min(220, c.vy + 270 * dt);
     }
-    c.vx *= 0.92;
+    c.vx *= 0.93;
 
     const nx = c.x + c.vx * dt;
     if (!world.isSolid(nx | 0, c.y | 0)) {
       c.x = nx;
     } else {
-      c.vx = 0;
+      c.vx = -c.vx * 0.35;
     }
 
     const ny = c.y + c.vy * dt;
     if (!world.isSolid(c.x | 0, (ny + 5) | 0)) {
       c.y = ny;
     } else {
-      c.vy = 0;
+      if (Math.abs(c.vy) > 45) {
+        c.vy = -c.vy * 0.32;
+        c.vx *= 0.7;
+      } else {
+        c.vy = 0;
+        c.vx *= 0.78;
+      }
     }
   }
 }

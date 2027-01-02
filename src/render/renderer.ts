@@ -81,18 +81,26 @@ export class GameRenderer {
     player: Player,
     world: PixelWorld,
     mouseScreenX: number,
-    mouseScreenY: number
+    mouseScreenY: number,
+    deathFocus?: { x: number; y: number } | null
   ): void {
-    // Subtle look-ahead toward cursor so player gets extra downward visibility while aiming down!
-    const normX = mouseScreenX / Math.max(1, window.innerWidth) - 0.5;
-    const normY = mouseScreenY / Math.max(1, window.innerHeight) - 0.5;
-    const lookX = normX * 26;
-    const lookY = normY * 22;
+    let targetX: number;
+    let targetY: number;
 
-    const targetX = player.centerX - this.viewW * 0.5 + lookX;
-    const targetY = player.centerY - this.viewH * 0.48 + lookY;
+    if (deathFocus) {
+      // Frame the dead cosmonaut slightly above center so the bottom incident card never blocks it!
+      targetX = deathFocus.x - this.viewW * 0.5;
+      targetY = deathFocus.y - this.viewH * 0.38;
+    } else {
+      const normX = mouseScreenX / Math.max(1, window.innerWidth) - 0.5;
+      const normY = mouseScreenY / Math.max(1, window.innerHeight) - 0.5;
+      const lookX = normX * 26;
+      const lookY = normY * 22;
+      targetX = player.centerX - this.viewW * 0.5 + lookX;
+      targetY = player.centerY - this.viewH * 0.48 + lookY;
+    }
 
-    const lerp = Math.min(1, dt * 8.5);
+    const lerp = Math.min(1, dt * (deathFocus ? 6.5 : 8.5));
     this.camX += (targetX - this.camX) * lerp;
     this.camY += (targetY - this.camY) * lerp;
 
@@ -111,7 +119,8 @@ export class GameRenderer {
     corpses: Corpse[],
     bullets: Bullet[],
     particles: ParticleSystem,
-    timeSec: number
+    timeSec: number,
+    deathFocus?: { x: number; y: number } | null
   ): void {
     const ctx = this.bufCtx;
     const shakeX = this.shake > 0.1 ? (Math.random() - 0.5) * this.shake * 2 : 0;
@@ -145,12 +154,11 @@ export class GameRenderer {
 
     if (cavernScreenY < this.viewH) {
       const startY = Math.max(0, cavernScreenY);
-      // Dark earthy excavated cavern background wall
-      ctx.fillStyle = '#261e1a';
+      // Cool dark slate-navy excavated cavern backwall so warm dirt/sand/clay & vibrant oil pop!
+      ctx.fillStyle = '#151824';
       ctx.fillRect(0, startY, this.viewW, this.viewH - startY);
 
-      // Subtle strata brick/rock texture on the background cavern wall
-      ctx.fillStyle = '#1e1714';
+      ctx.fillStyle = '#10121c';
       const step = 12;
       const offX = -(cx % step);
       const offY = -(cy % step);
@@ -213,14 +221,22 @@ export class GameRenderer {
     }
 
     // 8) Lighting & Fog-of-War overlay
-    const lightMask = this.lighting.renderMask(world, player, bullets, cx, cy, this.viewW, this.viewH);
+    const lightMask = this.lighting.renderMask(
+      world,
+      player,
+      bullets,
+      cx,
+      cy,
+      this.viewW,
+      this.viewH,
+      deathFocus
+    );
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(lightMask, 0, 0, lightMask.width * 2, lightMask.height * 2);
     ctx.restore();
 
-    // 9) Subtle crisp target reticle in world space
-    // (drawn right onto upscaled display canvas for crispness)
+    // 9) Crisp upscaled blit to viewport
     this.displayCtx.imageSmoothingEnabled = false;
     this.displayCtx.clearRect(0, 0, this.displayCanvas.width, this.displayCanvas.height);
     this.displayCtx.drawImage(

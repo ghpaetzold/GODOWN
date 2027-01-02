@@ -66,7 +66,14 @@ const input: InputState = {
   mouseWorldY: spawnY + 40,
 };
 
+const DEATH_CAM_DELAY = 2.2;
+const REDEPLOY_GRACE = 0.55;
+
+let deathHandled = false;
 let deathModalShown = false;
+let deathElapsed = 0;
+let slowMoTimer = 0;
+let activeDeathCorpse: Corpse | null = null;
 let bannerTimer = 0;
 
 function showBanner(text: string, duration = 2.8): void {
@@ -76,22 +83,53 @@ function showBanner(text: string, duration = 2.8): void {
 }
 
 function redeployCosmonaut(): void {
-  if (!player.alive) {
-    corpses.push({
-      comradeNumber: player.comradeNumber,
-      x: player.centerX,
-      y: player.centerY,
-      vx: player.vx * 0.3,
-      vy: player.vy * 0.2,
-      cause: player.causeOfDeath ?? 'FALL_DAMAGE',
-      facing: player.facing,
-    });
-  }
   comradeCount++;
   player = new Player(spawnX, spawnY, comradeCount);
+  deathHandled = false;
   deathModalShown = false;
+  deathElapsed = 0;
+  slowMoTimer = 0;
+  activeDeathCorpse = null;
   deathOverlay.classList.add('hidden');
   showBanner(`COMRADE #${String(comradeCount).padStart(2, '0')} DEPLOYED — DIG FOR THE MOTHERLAND!`);
+}
+
+function onPlayerDied(cause: CauseOfDeath): void {
+  const info = DEATH_REPORTS[cause];
+  // Immediately spawn the physical ragdoll corpse so the player watches the death happen!
+  let kickVx = player.vx * 0.65;
+  let kickVy = player.vy * 0.45 - 45;
+  if (cause === 'FALL_DAMAGE') {
+    kickVx = (Math.random() - 0.5) * 65;
+    kickVy = -62; // comical impact bounce!
+  } else if (cause === 'SELF_RICOCHET') {
+    kickVx = -player.facing * 65;
+    kickVy = -55;
+  } else if (cause === 'GAS_EXPLOSION') {
+    kickVx = player.vx * 0.9;
+    kickVy = Math.min(-70, player.vy * 0.8);
+  }
+
+  const corpse: Corpse = {
+    comradeNumber: player.comradeNumber,
+    x: player.centerX,
+    y: player.centerY,
+    vx: kickVx,
+    vy: kickVy,
+    cause,
+    facing: player.facing,
+  };
+  corpses.push(corpse);
+  activeDeathCorpse = corpse;
+
+  // Dramatic slow-mo + extra particle burst + screen shake
+  slowMoTimer = 0.32;
+  renderer.addShake(6.5);
+  particles.spawnSuitDamage(player.centerX, player.centerY, 18);
+  showBanner(
+    `☠ COMRADE #${String(player.comradeNumber).padStart(2, '0')} TERMINATED — ${info.label}`,
+    DEATH_CAM_DELAY + 0.4
+  );
 }
 
 function openDeathModal(cause: CauseOfDeath): void {
@@ -120,7 +158,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
   if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
   if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') {
-    if (!player.alive && e.code === 'Space') {
+    if (!player.alive && e.code === 'Space' && deathElapsed >= REDEPLOY_GRACE) {
       redeployCosmonaut();
       return;
     }
@@ -132,7 +170,9 @@ window.addEventListener('keydown', (e) => {
     showBanner(player.headlampOn ? 'HEADLAMP: ON' : 'HEADLAMP: OFF', 1.2);
   }
   if (e.code === 'KeyR') {
-    redeployCosmonaut();
+    if (player.alive || deathElapsed >= REDEPLOY_GRACE) {
+      redeployCosmonaut();
+    }
   }
   if (e.code === 'KeyM') {
     sfx.muted = !sfx.muted;
@@ -178,7 +218,13 @@ let fpsFrames = 0;
 let fpsTimer = 0;
 let displayedFps = 60;
 
-function stepSimulation(dt: number): void {
+function stepSimulation(rawDt: number): void {
+  // Brief slow-motion hitstop right as a cosmonaut perishes so the moment is super readable
+  let dt = rawDt;
+  if (slowMoTimer > 0) {
+    slowMoTimer = Math.max(0, slowMoTimer - rawDt);
+    dt = rawDt * 0.32;
+  }
   simTime += dt;
 
   // Convert mouse to world coordinates
@@ -227,21 +273,31 @@ function stepSimulation(dt: number): void {
     }
   }
 
+  // Trigger death cam immediately on death, then show incident dossier after DEATH_CAM_DELAY
+  if (!player.alive) {
+    if (!deathHandled) {
+      deathHandled = true;
+      deathElapsed = 0;
+      onPlayerDied(player.causeOfDeath ?? 'FALL_DAMAGE');
+    } else {
+      deathElapsed += rawDt;
+      if (!deathModalShown && deathElapsed >= DEATH_CAM_DELAY) {
+        deathModalShown = true;
+        openDeathModal(player.causeOfDeath ?? 'FALL_DAMAGE');
+      }
+    }
+  }
+
   // Update dynamic particles & corpses
   particles.update(dt, world, sfx);
   updateCorpses(corpses, dt, world);
 
-  // Update camera
-  renderer.updateCamera(dt, player, world, input.mouseScreenX, input.mouseScreenY);
-
-  // Trigger death dossier if cosmonaut just died
-  if (!player.alive && !deathModalShown) {
-    deathModalShown = true;
-    openDeathModal(player.causeOfDeath ?? 'FALL_DAMAGE');
-  }
+  // Update camera (smoothly frames the dying corpse during death cam!)
+  const deathFocus = activeDeathCorpse ? { x: activeDeathCorpse.x, y: activeDeathCorpse.y } : null;
+  renderer.updateCamera(rawDt, player, world, input.mouseScreenX, input.mouseScreenY, deathFocus);
 
   if (bannerTimer > 0) {
-    bannerTimer -= dt;
+    bannerTimer -= rawDt;
     if (bannerTimer <= 0) statusBanner.classList.add('hidden');
   }
 
@@ -252,9 +308,10 @@ function stepSimulation(dt: number): void {
 
 function updateHud(): void {
   hudComrade.textContent = `COMRADE #${String(player.comradeNumber).padStart(2, '0')}`;
-  const depthM = Math.max(0, (player.y + player.height - SURFACE_Y) * 0.5);
+  const refY = activeDeathCorpse ? activeDeathCorpse.y + 5 : player.y + player.height;
+  const depthM = Math.max(0, (refY - SURFACE_Y) * 0.5);
   hudDepth.textContent = `${depthM.toFixed(1)} m`;
-  hudLayer.textContent = getLayerName(player.y + player.height, SURFACE_Y);
+  hudLayer.textContent = getLayerName(refY, SURFACE_Y);
 
   const hpPct = Math.round((player.hp / player.maxHp) * 100);
   hudHpText.textContent = `${hpPct}%`;
@@ -282,7 +339,8 @@ function frame(now: number): void {
     steps++;
   }
 
-  renderer.render(world, player, corpses, weapons.bullets, particles, simTime);
+  const deathFocus = activeDeathCorpse ? { x: activeDeathCorpse.x, y: activeDeathCorpse.y } : null;
+  renderer.render(world, player, corpses, weapons.bullets, particles, simTime, deathFocus);
 
   fpsFrames++;
   fpsTimer += frameDt;

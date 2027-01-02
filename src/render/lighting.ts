@@ -161,7 +161,8 @@ export class LightingSystem {
     camX: number,
     camY: number,
     viewW: number,
-    viewH: number
+    viewH: number,
+    deathFocus?: { x: number; y: number } | null
   ): HTMLCanvasElement {
     this.ensureViewSize(viewW, viewH);
     const gw = this.viewGridW;
@@ -171,7 +172,7 @@ export class LightingSystem {
     this.lightG.fill(0);
     this.lightB.fill(0);
 
-    // 1) Daylight above surface + faint ambient memory for previously explored underground tiles
+    // 1) Daylight above surface + clear ambient memory for previously explored underground tiles
     for (let ly = 0; ly < gh; ly++) {
       const wy = camY + ly * LIGHT_SCALE;
       const ey = (wy / LIGHT_SCALE) | 0;
@@ -183,18 +184,16 @@ export class LightingSystem {
         const gy = wy | 0;
 
         if (gy <= world.surfaceY + 6) {
-          // Full crisp twilight daylight on the surface
           const depthFade = gy > world.surfaceY - 2 ? Math.max(0, 1 - (gy - world.surfaceY + 2) / 10) : 1;
-          const sun = (245 * depthFade) | 0;
+          const sun = (255 * depthFade) | 0;
           this.lightR[row + lx] = sun;
           this.lightG[row + lx] = sun;
-          this.lightB[row + lx] = Math.min(255, (sun * 1.05) | 0);
+          this.lightB[row + lx] = sun;
           if (ey >= 0 && ey < this.gridH) {
             const ex = (wx / LIGHT_SCALE) | 0;
             if (ex >= 0 && ex < this.gridW) this.explored[ey * this.gridW + ex] = 1;
           }
         } else {
-          // Explored underground tiles keep a dim visibility memory
           const ex = (wx / LIGHT_SCALE) | 0;
           if (
             ex >= 0 &&
@@ -203,64 +202,70 @@ export class LightingSystem {
             ey < this.gridH &&
             this.explored[ey * this.gridW + ex] === 1
           ) {
-            this.lightR[row + lx] = 52;
-            this.lightG[row + lx] = 56;
-            this.lightB[row + lx] = 64;
+            this.lightR[row + lx] = 88;
+            this.lightG[row + lx] = 92;
+            this.lightB[row + lx] = 104;
           }
         }
 
-        // Sample emissive Fire pixels in viewport
-        if (world.inBounds(gx, gy) && world.get(gx, gy) === Material.Fire) {
-          this.stampRadial(wx, wy, 26, camX, camY, 255, 165, 65, true);
+        if (world.inBounds(gx, gy)) {
+          const m = world.get(gx, gy);
+          if (m === Material.Fire) {
+            this.stampRadial(wx, wy, 30, camX, camY, 255, 185, 85, true);
+          } else if (m === Material.NaturalGas && ((lx + ly) & 3) === 0) {
+            // Subtle eerie glow on explosive gas pockets so they read crisply
+            this.stampRadial(wx, wy, 10, camX, camY, 80, 145, 55, false);
+          }
         }
       }
     }
 
-    // 2) Player short radial helmet aura (so you're never totally blind right next to yourself)
-    const hx = player.centerX;
-    const hy = player.y + 3;
+    // 2) Player short radial helmet aura (or corpse spotlight during death cam!)
+    const hx = deathFocus ? deathFocus.x : player.centerX;
+    const hy = deathFocus ? deathFocus.y : player.y + 3;
     const auraRays = 36;
+    const auraRadius = deathFocus ? 56 : 36;
     for (let i = 0; i < auraRays; i++) {
       const a = (i / auraRays) * Math.PI * 2;
-      this.castRay(hx, hy, a, 28, world, camX, camY, 210, 215, 205, 3);
+      this.castRay(hx, hy, a, auraRadius, world, camX, camY, 255, 250, 238, 4);
     }
 
-    // 3) Directional helmet headlamp cone (aimed toward cursor)
-    if (player.headlampOn) {
-      const coneHalf = 0.46; // ~52 degrees total
-      const coneRays = 34;
+    // 3) Directional helmet headlamp cone (aimed toward cursor while alive)
+    if (player.alive && player.headlampOn) {
+      const coneHalf = 0.5;
+      const coneRays = 36;
       for (let i = 0; i <= coneRays; i++) {
         const t = i / coneRays;
         const a = player.aimAngle - coneHalf + t * coneHalf * 2;
-        const edgeFade = 1 - Math.abs(t - 0.5) * 0.55;
+        const edgeFade = 1 - Math.abs(t - 0.5) * 0.45;
         this.castRay(
           hx,
           hy,
           a,
-          84,
+          96,
           world,
           camX,
           camY,
           (255 * edgeFade) | 0,
-          (242 * edgeFade) | 0,
-          (205 * edgeFade) | 0,
-          4
+          (250 * edgeFade) | 0,
+          (228 * edgeFade) | 0,
+          5
         );
       }
     }
 
     // 4) Gun muzzle flash illuminates tight shafts dramatically
     if (player.muzzleFlash > 0) {
-      const flashR = 54 * (player.muzzleFlash / 0.065);
-      this.stampRadial(player.gunOriginX, player.gunOriginY, flashR, camX, camY, 255, 210, 110, true);
+      const flashR = 58 * (player.muzzleFlash / 0.065);
+      this.stampRadial(player.gunOriginX, player.gunOriginY, flashR, camX, camY, 255, 225, 130, true);
     }
 
-    // 5) Bullets cast tiny glowing light streaks
+    // 5) Bullets cast glowing light streaks
     for (const b of bullets) {
-      this.stampRadial(b.x, b.y, 12, camX, camY, 255, b.canHitPlayer ? 110 : 195, 80, false);
+      this.stampRadial(b.x, b.y, 14, camX, camY, 255, b.canHitPlayer ? 110 : 210, 95, false);
     }
 
-    // Write darkness/tint overlay ImageData (black alpha mask with warm glow lift)
+    // Write darkness overlay ImageData
     if (this.imgData) {
       const data = this.imgData.data;
       const len = gw * gh;
@@ -268,13 +273,12 @@ export class LightingSystem {
         const r = Math.min(255, this.lightR[i]);
         const g = Math.min(255, this.lightG[i]);
         const b = Math.min(255, this.lightB[i]);
-        const lum = (r * 0.35 + g * 0.45 + b * 0.2) | 0;
+        const lum = Math.min(255, (r * 0.35 + g * 0.45 + b * 0.2) | 0);
         const p = i * 4;
-        // Darkness mask: high alpha in dark areas, transparent in bright areas
-        data[p] = 7;
-        data[p + 1] = 8;
-        data[p + 2] = 12;
-        data[p + 3] = Math.max(0, 248 - lum);
+        data[p] = 8;
+        data[p + 1] = 10;
+        data[p + 2] = 18;
+        data[p + 3] = Math.max(0, 246 - lum);
       }
       this.ctx.putImageData(this.imgData, 0, 0);
     }
